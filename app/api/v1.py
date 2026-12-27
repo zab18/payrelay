@@ -193,7 +193,13 @@ def get_payment_status(
             "content": {"application/json": {"schema": ProviderCallback.model_json_schema()}},
         }
     },
-    responses={401: ERR, 422: ERR, 503: {**ERR, "description": "Queue unavailable; provider should retry"}},
+    responses={
+        401: ERR,
+        # Explicit, because Python 3.13 renamed 422's default phrase ("Unprocessable Entity" ->
+        # "Unprocessable Content") and the contract snapshot must not depend on the Python version.
+        422: {**ERR, "description": "Body does not match the callback schema"},
+        503: {**ERR, "description": "Queue unavailable; provider should retry"},
+    },
 )
 async def provider_callback(
     request: Request,
