@@ -4,6 +4,7 @@ celery==5.7.0
 redis==8.2.0
 SQLAlchemy==2.1.10
 psycopg[binary]==3.3.9
+pydantic==2.14.4
 pydantic-settings==2.16.4
 httpx==0.29.0
 prometheus-client==0.26.0
