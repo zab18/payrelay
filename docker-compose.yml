@@ -1,0 +1,89 @@
+x-app: &app
+  build: .
+  environment: &app-env
+    PAYRELAY_DATABASE_URL: postgresql+psycopg://payrelay:payrelay@postgres:5432/payrelay
+    PAYRELAY_REDIS_URL: redis://redis:6379/0
+    PAYRELAY_BROKER_URL: amqp://guest:guest@rabbitmq:5672//
+    PAYRELAY_PROVIDER_BASE_URL: http://mock-provider:9000
+    PAYRELAY_CALLBACK_URL: http://api:8000/v1/callbacks/provider
+    PAYRELAY_CALLBACK_SECRET: ${PAYRELAY_CALLBACK_SECRET:-dev-only-secret}
+    PAYRELAY_DASHBOARD_USERNAME: ${PAYRELAY_DASHBOARD_USERNAME:-admin}
+    PAYRELAY_DASHBOARD_PASSWORD: ${PAYRELAY_DASHBOARD_PASSWORD:-payrelay}
+  depends_on: &app-deps
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+
+services:
+  api:
+    <<: *app
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Outbound provider calls. Scale this one when the provider is slow:
+  #   docker compose up -d --scale worker-submit=3
+  worker-submit:
+    <<: *app
+    command: celery -A app.celery_app worker -Q payments.submit -c 4 -n submit@%h --loglevel=INFO
+    depends_on:
+      <<: *app-deps
+      api: { condition: service_healthy }  # the API creates the tables on start-up
+
+  # Inbound callbacks, on their own queue so a provider outage can't delay them.
+  worker-callbacks:
+    <<: *app
+    command: celery -A app.celery_app worker -Q payments.callbacks -c 2 -n callbacks@%h --loglevel=INFO
+    depends_on:
+      <<: *app-deps
+      api: { condition: service_healthy }
+
+  beat:
+    <<: *app
+    command: celery -A app.celery_app beat --loglevel=INFO --schedule /tmp/celerybeat-schedule
+    depends_on:
+      <<: *app-deps
+      api: { condition: service_healthy }
+
+  mock-provider:
+    <<: *app
+    command: uvicorn mock_provider.main:app --host 0.0.0.0 --port 9000
+    environment:
+      <<: *app-env
+      MOCK_FAILURE_RATE: "0.3"
+      MOCK_DECLINE_RATE: "0.1"
+      MOCK_DUPLICATE_RATE: "0.2"
+    depends_on: {}
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: payrelay
+      POSTGRES_PASSWORD: payrelay
+      POSTGRES_DB: payrelay
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payrelay"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    ports: ["15672:15672"]  # management UI: http://localhost:15672 (guest / guest)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 20s       # the diagnostics CLI can take >5s on slower machines
+      retries: 10
+      start_period: 180s # first boot can take a couple of minutes

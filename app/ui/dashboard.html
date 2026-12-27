@@ -1,0 +1,1036 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PayRelay · Dashboard</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --panel-2: #f8f9fb; --text: #15171c; --muted: #5c6371;
+    --border: #dfe2e8; --accent: #2457d6; --accent-text: #ffffff;
+    --ok: #1a7f3c; --ok-bg: #e3f4e8; --bad: #c62828; --bad-bg: #fde7e7;
+    --warn: #a15c00; --warn-bg: #fff1dc; --info: #2457d6; --info-bg: #e5edff;
+    --shadow: 0 8px 30px rgba(15, 20, 30, .14);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --panel: #171a21; --panel-2: #1d212a; --text: #e8eaef; --muted: #9aa1ae;
+      --border: #2a2f3a; --accent: #5b8cff; --accent-text: #0b1020;
+      --ok: #5fd38a; --ok-bg: #133523; --bad: #ff7b7b; --bad-bg: #3d1a1a;
+      --warn: #ffb44d; --warn-bg: #3a2a10; --info: #8fb0ff; --info-bg: #1b2747;
+      --shadow: 0 8px 30px rgba(0, 0, 0, .5);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12.5px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* header + tabs */
+  .top { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--border); }
+  .bar { display: flex; align-items: center; gap: 14px; padding: 12px 24px 0; max-width: 1320px; margin: 0 auto; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 16px; }
+  .logo {
+    width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+    background: var(--accent); color: var(--accent-text); font-size: 12px; font-weight: 700;
+  }
+  .spacer { flex: 1; }
+  .tabs { display: flex; gap: 4px; padding: 0 24px; max-width: 1320px; margin: 8px auto 0; overflow-x: auto; }
+  .tab {
+    padding: 9px 14px; border: 0; background: none; cursor: pointer; font-weight: 600; color: var(--muted);
+    border-bottom: 2px solid transparent; white-space: nowrap;
+  }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px;
+    font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.bad { background: var(--bad-bg); color: var(--bad); }
+  .pill.wait { background: var(--panel-2); color: var(--muted); }
+  .link { color: var(--accent); text-decoration: none; font-weight: 500; }
+  .link:hover { text-decoration: underline; }
+
+  .btn {
+    padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel);
+    cursor: pointer; font-weight: 550; white-space: nowrap;
+  }
+  .btn:hover { background: var(--panel-2); }
+  .btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .btn.primary:hover { filter: brightness(1.07); }
+  .btn.danger { color: var(--bad); }
+  .btn.sm { padding: 4px 10px; font-size: 12.5px; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+
+  main { max-width: 1320px; margin: 0 auto; padding: 22px 24px 48px; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  h3 { font-size: 13.5px; margin: 0 0 8px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+  .card-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .card-head h2 { margin: 0; }
+
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+  .flow div {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+    font-size: 13px; color: var(--muted);
+  }
+  .flow b { display: block; color: var(--text); font-size: 13.5px; margin-bottom: 2px; }
+  .flow .n {
+    display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--info-bg); color: var(--info); font-size: 11.5px; font-weight: 700; margin-right: 6px;
+  }
+
+  .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 18px; }
+  .tile { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .tile .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .tile .l { font-size: 12.5px; color: var(--muted); }
+
+  .grid { display: grid; grid-template-columns: 370px 1fr; gap: 18px; align-items: start; }
+  .stack { display: grid; gap: 18px; align-content: start; }
+
+  label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 12px; }
+  .field { display: flex; gap: 6px; margin-top: 5px; }
+  input, select, textarea {
+    width: 100%; padding: 9px 11px; background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+  label > input, label > select, label > textarea { margin-top: 5px; display: block; }
+  textarea { resize: vertical; min-height: 110px; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  input.amount { width: 120px; text-align: right; padding: 6px 9px; }
+  input.invalid { border-color: var(--bad); background: var(--bad-bg); }
+  input[type="checkbox"], input[type="radio"] { width: auto; margin: 0; accent-color: var(--accent); }
+  .hint { font-weight: 400; color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .result { margin-top: 14px; padding: 11px 13px; border-radius: 8px; font-size: 13px; }
+  .result.ok { background: var(--ok-bg); color: var(--ok); }
+  .result.info { background: var(--info-bg); color: var(--info); }
+  .result.bad { background: var(--bad-bg); color: var(--bad); }
+  .result b { display: block; margin-bottom: 2px; }
+  .result ul { margin: 6px 0 0; padding-left: 18px; }
+
+  .sys { list-style: none; margin: 0; padding: 0; }
+  .sys li { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+  .sys li:first-child { border-top: 0; padding-top: 0; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; flex: none; background: var(--muted); }
+  .dot.ok { background: var(--ok); }
+  .dot.bad { background: var(--bad); }
+  .sys .name { font-weight: 600; }
+  .sys .detail { font-size: 12.5px; color: var(--muted); }
+
+  .table-wrap { overflow-x: auto; margin: 0 -18px -18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 18px; border-top: 1px solid var(--border); white-space: nowrap; vertical-align: middle; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; border-top: 0; }
+  th.num, td.num { text-align: right; }
+  tbody tr.click { cursor: pointer; }
+  tbody tr.click:hover { background: var(--panel-2); }
+  tbody tr.sel { background: var(--info-bg); }
+  tbody tr.off td:not(:first-child) { opacity: .45; }
+  .empty { padding: 28px 18px; text-align: center; color: var(--muted); white-space: normal; }
+  td.wrap { white-space: normal; min-width: 160px; }
+
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 650; }
+  .badge.PENDING { background: var(--warn-bg); color: var(--warn); }
+  .badge.SUBMITTED { background: var(--info-bg); color: var(--info); }
+  .badge.SUCCEEDED { background: var(--ok-bg); color: var(--ok); }
+  .badge.FAILED { background: var(--bad-bg); color: var(--bad); }
+  .chan { display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 11.5px; font-weight: 650; background: var(--panel-2); border: 1px solid var(--border); }
+
+  .modes { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 4px 0 14px; }
+  .modes label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 500; font-size: 13.5px; }
+  .modes input.amount { width: 130px; }
+  .summary {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    margin: 18px -18px -18px; padding: 14px 18px; border-top: 1px solid var(--border); background: var(--panel-2);
+    border-radius: 0 0 12px 12px;
+  }
+  .summary .big { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+  .progress { display: flex; height: 8px; border-radius: 99px; overflow: hidden; background: var(--border); min-width: 120px; }
+  .progress .s { background: var(--ok); }
+  .progress .f { background: var(--bad); }
+
+  /* drawer + modal */
+  .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .3); z-index: 9; }
+  aside {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 10; width: min(560px, 100%);
+    background: var(--panel); border-left: 1px solid var(--border); box-shadow: var(--shadow);
+    padding: 20px 22px; overflow-y: auto;
+  }
+  aside .head, .modal .head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  aside .head h2, .modal .head h2 { margin: 0; }
+  aside .table-wrap { margin: 0 -22px; }
+  aside th, aside td { padding-left: 22px; padding-right: 22px; }
+  .modal {
+    position: fixed; z-index: 11; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(620px, calc(100% - 32px)); max-height: calc(100vh - 48px); overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 22px;
+  }
+  .modal .table-wrap { margin: 0 -22px; max-height: 320px; overflow-y: auto; }
+  .modal th, .modal td { padding-left: 22px; padding-right: 22px; }
+  .warnbox { padding: 11px 13px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-size: 13px; margin: 14px 0; }
+  .steps { list-style: none; margin: 6px 0 18px; padding: 0; }
+  .steps li { position: relative; padding: 0 0 18px 34px; }
+  .steps li::before { content: ""; position: absolute; left: 10px; top: 24px; bottom: 0; width: 2px; background: var(--border); }
+  .steps li:last-child::before { display: none; }
+  .steps .ic {
+    position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 12px; font-weight: 700;
+    background: var(--panel-2); color: var(--muted); border: 2px solid var(--border);
+  }
+  .steps .done .ic { background: var(--ok); color: var(--panel); border-color: var(--ok); }
+  .steps .active .ic { background: var(--info-bg); color: var(--info); border-color: var(--info); }
+  .steps .fail .ic { background: var(--bad); color: var(--panel); border-color: var(--bad); }
+  .steps b { display: block; font-size: 13.5px; }
+  .steps span { font-size: 12.5px; color: var(--muted); }
+  dl { display: grid; grid-template-columns: 120px 1fr; gap: 7px 12px; margin: 0 0 18px; font-size: 13px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; word-break: break-word; }
+  .note { padding: 11px 13px; border-radius: 8px; background: var(--panel-2); font-size: 13px; margin-bottom: 18px; }
+
+  @media (max-width: 1100px) {
+    .tiles { grid-template-columns: repeat(3, 1fr); }
+    .grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 720px) {
+    .bar { padding: 10px 16px 0; flex-wrap: wrap; }
+    .tabs { padding: 0 16px; }
+    main { padding: 16px; }
+    .flow { grid-template-columns: 1fr 1fr; }
+    .tiles { grid-template-columns: 1fr 1fr; }
+    .hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="bar">
+    <div class="brand"><span class="logo">PR</span>PayRelay</div>
+    <span id="health" class="pill wait">Checking system…</span>
+    <div class="spacer"></div>
+    <a class="link hide-sm" href="/docs" target="_blank" rel="noopener">API docs</a>
+    <span class="muted hide-sm" id="who"></span>
+    <button class="btn" id="logout">Log out</button>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="overview">Overview</button>
+    <button class="tab" role="tab" data-tab="employees">Employees</button>
+    <button class="tab" role="tab" data-tab="bulk">Bulk payment</button>
+  </nav>
+</div>
+
+<main>
+  <!-- ================================ OVERVIEW ================================ -->
+  <section id="tab-overview" hidden>
+    <section class="flow" aria-label="How a payment moves">
+      <div><b><span class="n">1</span>You send a payment</b>One person, or many at once with Bulk payment.</div>
+      <div><b><span class="n">2</span>API saves it · PENDING</b>Stored in PostgreSQL, job put on RabbitMQ.</div>
+      <div><b><span class="n">3</span>Worker → provider · SUBMITTED</b>Retries automatically if the provider fails.</div>
+      <div><b><span class="n">4</span>Provider reports back</b>Signed callback sets SUCCEEDED or FAILED.</div>
+    </section>
+
+    <section class="tiles" aria-label="Totals">
+      <div class="tile"><div class="v" id="t-total">–</div><div class="l">Payments</div></div>
+      <div class="tile"><div class="v" id="t-inflight">–</div><div class="l">In progress</div></div>
+      <div class="tile"><div class="v" id="t-ok">–</div><div class="l">Succeeded</div></div>
+      <div class="tile"><div class="v" id="t-failed">–</div><div class="l">Failed</div></div>
+      <div class="tile"><div class="v" id="t-dupes">–</div><div class="l">Double payments blocked</div></div>
+      <div class="tile"><div class="v" id="t-callbacks">–</div><div class="l">Provider callbacks</div></div>
+    </section>
+
+    <div class="grid">
+      <div class="stack">
+        <section class="card">
+          <h2>Send one payment</h2>
+          <form id="pay" autocomplete="off">
+            <label>bKash wallet number
+              <input id="msisdn" value="01712345678" required pattern="01[3-9][0-9]{8}" inputmode="numeric">
+              <div class="hint">11-digit mobile number (e.g. 01712345678)</div>
+            </label>
+            <label>Amount (BDT)
+              <input id="amount" value="150.50" required inputmode="decimal">
+            </label>
+            <label>Idempotency key
+              <div class="field">
+                <input id="key" class="mono" required minlength="8" maxlength="64">
+                <button type="button" class="btn" id="newkey" title="Generate a new key">New</button>
+              </div>
+              <div class="hint">Same key = same payment. That's how retries never pay twice.</div>
+            </label>
+            <div class="actions">
+              <button class="btn primary" id="send">Send payment</button>
+              <button type="button" class="btn" id="again" disabled>Send again (same key)</button>
+            </div>
+          </form>
+          <div id="result" hidden></div>
+        </section>
+
+        <section class="card">
+          <h2>System</h2>
+          <ul class="sys" id="sys"><li class="muted">Loading…</li></ul>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>All payments</h2>
+          <span class="muted small">Live · updates every 2 s · click a row for its journey</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Created</th><th>Paid to</th><th>Method</th><th class="num">Amount</th>
+              <th>Status</th><th class="hide-sm">Provider ref</th>
+            </tr></thead>
+            <tbody id="rows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ================================ EMPLOYEES ================================ -->
+  <section id="tab-employees" hidden>
+    <div class="grid">
+      <div class="stack">
+        <section class="card">
+          <h2 id="emp-form-title">Add employee</h2>
+          <form id="emp-form" autocomplete="off">
+            <label>Full name <input id="e-name" required maxlength="100" placeholder="e.g. Rahima Akter"></label>
+            <label>Pay by
+              <select id="e-channel">
+                <option value="BKASH">bKash</option>
+                <option value="NAGAD">Nagad</option>
+                <option value="UPAY">Upay</option>
+                <option value="ROCKET">Rocket</option>
+                <option value="BANK">Bank account</option>
+              </select>
+            </label>
+            <div id="e-wallet">
+              <label>Wallet number
+                <input id="e-msisdn" inputmode="numeric" placeholder="01712345678" maxlength="12">
+              </label>
+            </div>
+            <div id="e-bank" hidden>
+              <label>Bank name <input id="e-bank-name" maxlength="100" placeholder="e.g. Dutch-Bangla Bank"></label>
+              <div class="row2">
+                <label>Account number <input id="e-account" inputmode="numeric" maxlength="17" placeholder="10–17 digits"></label>
+                <label>Routing number <input id="e-routing" inputmode="numeric" maxlength="9" placeholder="9 digits"></label>
+              </div>
+            </div>
+            <label>Monthly salary (BDT)
+              <input id="e-salary" inputmode="decimal" placeholder="e.g. 25000">
+              <div class="hint">Optional. Used as the default amount in bulk payments.</div>
+            </label>
+            <div class="actions">
+              <button class="btn primary" id="e-save">Add employee</button>
+              <button type="button" class="btn" id="e-cancel" hidden>Cancel</button>
+            </div>
+          </form>
+          <div id="emp-result" hidden></div>
+        </section>
+
+        <section class="card">
+          <h2>Add many at once</h2>
+          <p class="muted small" style="margin-top:0">Paste one employee per line:<br>
+            <span class="mono">name, method, number, salary</span><br>
+            For bank accounts add: <span class="mono">, bank name, routing number</span></p>
+          <textarea id="import-text" placeholder="Rahima Akter, bKash, 01712345678, 25000
+Karim Hossain, Nagad, 01812345678, 22000
+Sumon Das, Bank, 1234567890123, 40000, Dutch-Bangla Bank, 090261234"></textarea>
+          <div class="actions" style="margin-top:10px">
+            <button class="btn" id="import-btn">Import list</button>
+            <span class="muted small">All lines are checked first; nothing is saved if any line is wrong.</span>
+          </div>
+          <div id="import-result" hidden></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Employees</h2>
+          <span class="muted small" id="emp-count"></span>
+          <div class="spacer"></div>
+          <button class="btn primary sm" data-goto="bulk">Pay employees →</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Method</th><th>Number / account</th><th class="num">Salary</th><th></th></tr></thead>
+            <tbody id="emp-rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ================================ BULK ================================ -->
+  <section id="tab-bulk" hidden>
+    <div class="stack">
+      <section class="card">
+        <div class="card-head"><h2>New bulk payment</h2></div>
+        <label style="max-width:420px">Payment title
+          <input id="b-title" maxlength="100" required>
+        </label>
+        <div class="modes" role="radiogroup" aria-label="Amount">
+          <label><input type="radio" name="mode" value="own" checked> Each person's own salary</label>
+          <label><input type="radio" name="mode" value="same"> Same amount for everyone:
+            <input id="b-same" class="amount" inputmode="decimal" placeholder="0.00" disabled></label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th style="width:1%"><input type="checkbox" id="b-all" aria-label="Select everyone"></th>
+              <th>Name</th><th>Method</th><th>Number / account</th><th class="num">Amount (BDT)</th>
+            </tr></thead>
+            <tbody id="b-rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="summary">
+          <div><div class="big" id="b-total">৳0.00</div><div class="muted small" id="b-count">Nobody selected</div></div>
+          <div class="actions">
+            <span class="small" id="b-problem" style="color:var(--bad)"></span>
+            <button class="btn primary" id="b-review" disabled>Review &amp; send</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Bulk payment history</h2>
+          <span class="muted small">Live · click one to see each person's result</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Title</th><th>Sent</th><th class="num">People</th><th class="num">Total</th>
+              <th class="num">Paid so far</th><th>Progress</th><th></th>
+            </tr></thead>
+            <tbody id="batch-rows"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<!-- drawer: payment journey or bulk payment detail -->
+<div class="scrim" id="scrim" hidden></div>
+<aside id="drawer" hidden>
+  <div class="head">
+    <h2 id="drawer-title">Details</h2>
+    <div class="spacer"></div>
+    <button class="btn" id="close">Close</button>
+  </div>
+  <div id="detail"></div>
+</aside>
+
+<!-- confirm bulk payment -->
+<div class="modal" id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="head"><h2 id="confirm-title">Confirm bulk payment</h2></div>
+  <div id="confirm-body"></div>
+  <div class="actions" style="justify-content:flex-end;margin-top:16px">
+    <button class="btn" id="confirm-cancel">Cancel</button>
+    <button class="btn primary" id="confirm-send">Confirm &amp; send</button>
+  </div>
+</div>
+
+<script>
+// ============================================================================ helpers
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const time = (iso) => new Date(iso).toLocaleTimeString();
+const dateTime = (iso) => new Date(iso).toLocaleString();
+const CHANNEL = { BKASH: 'bKash', NAGAD: 'Nagad', UPAY: 'Upay', ROCKET: 'Rocket', BANK: 'Bank' };
+const chan = (c) => `<span class="chan">${esc(CHANNEL[c] || c)}</span>`;
+const taka = (v) => '৳' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const toPaisa = (s) => {
+  const t = String(s ?? '').trim().replace(/,/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+  const v = Math.round(parseFloat(t) * 100);
+  return v > 0 && v <= 50000000 ? v : null;  // up to ৳5,00,000 per person
+};
+const fromPaisa = (p) => (p / 100).toFixed(2);
+
+async function api(path, opts = {}) {
+  const init = { credentials: 'same-origin', ...opts };
+  if (opts.json !== undefined) {
+    init.body = JSON.stringify(opts.json);
+    init.headers = { 'content-type': 'application/json', ...(opts.headers || {}) };
+  }
+  const r = await fetch(path, init);
+  if (r.status === 401 && path.startsWith('/ui/api')) { location.href = '/login'; throw new Error('signed out'); }
+  const body = await r.json().catch(() => null);
+  return { status: r.status, ok: r.ok, body, headers: r.headers };
+}
+
+function errorHtml(body, fallback) {
+  const e = body?.error;
+  const details = (e?.details || []).map((d) => {
+    const where = (d.loc || []).filter((x) => x !== 'body').join(' › ');
+    return `<li>${where ? esc(where) + ': ' : ''}${esc(String(d.msg).replace(/^Value error, /, ''))}</li>`;
+  }).join('');
+  return `<b>${esc(e?.message || fallback)}</b>${details ? `<ul>${details}</ul>` : ''}`;
+}
+function show(el, kind, html) { el.hidden = false; el.className = 'result ' + kind; el.innerHTML = html; }
+
+function newKey(prefix = 'ui') {
+  const rand = globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
+  return prefix + '-' + rand.replace(/-/g, '').slice(0, 24);
+}
+
+// ============================================================================ tabs
+let tab = 'overview';
+function setTab(name) {
+  if (!['overview', 'employees', 'bulk'].includes(name)) name = 'overview';
+  tab = name;
+  document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+  ['overview', 'employees', 'bulk'].forEach((t) => { $('tab-' + t).hidden = t !== name; });
+  if (location.hash !== '#' + name) history.replaceState(null, '', '#' + name);
+  if (name === 'overview') { refreshOverview(); refreshPayments(); }
+  if (name === 'employees') loadEmployees();
+  if (name === 'bulk') { loadEmployees(); refreshBatches(); }
+}
+document.querySelectorAll('.tab').forEach((b) => { b.onclick = () => setTab(b.dataset.tab); });
+document.querySelectorAll('[data-goto]').forEach((b) => { b.onclick = () => setTab(b.dataset.goto); });
+
+api('/ui/api/me').then((r) => { $('who').textContent = r.body.username; }).catch(() => {});
+$('logout').onclick = async () => { await fetch('/ui/logout', { method: 'POST' }); location.href = '/login'; };
+
+// ============================================================================ overview
+async function refreshOverview() {
+  let r;
+  try { r = await api('/ui/api/overview'); } catch { return; }
+  if (!r.ok) return;
+  const o = r.body;
+  const down = o.components.filter((c) => !c.ok);
+  const h = $('health');
+  h.className = 'pill ' + (down.length ? 'bad' : 'ok');
+  h.textContent = down.length ? `${down.length} part(s) down` : 'All systems running';
+  $('sys').innerHTML = o.components.map((c) => `
+    <li><span class="dot ${c.ok ? 'ok' : 'bad'}" title="${c.ok ? 'running' : 'down'}"></span>
+      <div><div class="name">${esc(c.name)} ${c.ok ? '' : '<span class="badge FAILED">DOWN</span>'}</div>
+      <div class="detail">${esc(c.detail)}</div></div></li>`).join('');
+  const p = o.payments;
+  $('t-total').textContent = p.total;
+  $('t-inflight').textContent = p.PENDING + p.SUBMITTED;
+  $('t-ok').textContent = p.SUCCEEDED;
+  $('t-failed').textContent = p.FAILED;
+  $('t-dupes').textContent = o.duplicates_blocked;
+  $('t-callbacks').textContent = o.callbacks_recorded;
+}
+
+let selected = null;  // { kind: 'payment' | 'batch', id }
+function paidTo(p) {
+  return p.payee_name
+    ? `<b>${esc(p.payee_name)}</b> <span class="mono muted">${esc(p.destination)}</span>`
+    : `<span class="mono">${esc(p.destination)}</span>`;
+}
+async function refreshPayments() {
+  let r;
+  try { r = await api('/ui/api/payments?limit=50'); } catch { return; }
+  if (!r.ok) return;
+  $('rows').innerHTML = r.body.length ? r.body.map((p) => `
+    <tr class="click ${selected?.id === p.id ? 'sel' : ''}" data-payment="${esc(p.id)}">
+      <td>${esc(time(p.created_at))}</td>
+      <td>${paidTo(p)}</td>
+      <td>${chan(p.channel)}</td>
+      <td class="num">${esc(taka(p.amount))}</td>
+      <td><span class="badge ${esc(p.status)}">${esc(p.status)}</span></td>
+      <td class="mono hide-sm">${esc(p.provider_ref || '—')}</td>
+    </tr>`).join('')
+    : '<tr><td colspan="6" class="empty">No payments yet.</td></tr>';
+}
+
+// ---- single payment form
+let last = null;
+function showPayResult(r) {
+  const box = $('result');
+  if (r.status === 202) show(box, 'ok', `<b>Accepted · new payment</b>Saved as PENDING. Watch it move to SUCCEEDED or FAILED.`);
+  else if (r.status === 200) show(box, 'info', `<b>Duplicate blocked</b>This key was already used, so the existing payment came back. Nobody was paid twice.`);
+  else show(box, 'bad', errorHtml(r.body, 'Error ' + r.status));
+}
+$('newkey').onclick = () => { $('key').value = newKey(); };
+$('pay').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { msisdn: $('msisdn').value.trim(), amount: $('amount').value.trim() };
+  const key = $('key').value.trim();
+  $('send').disabled = true;
+  try {
+    const r = await api('/v1/payments', { method: 'POST', json: body, headers: { 'Idempotency-Key': key } });
+    showPayResult(r);
+    if (r.status === 202 || r.status === 200) {
+      last = { key, body };
+      $('again').disabled = false;
+      $('key').value = newKey();
+      openDrawer('payment', r.body.id);
+    }
+  } finally { $('send').disabled = false; refreshOverview(); }
+});
+$('again').onclick = async () => {
+  if (!last) return;
+  showPayResult(await api('/v1/payments', { method: 'POST', json: last.body, headers: { 'Idempotency-Key': last.key } }));
+  refreshOverview();
+};
+
+// ============================================================================ employees
+let employees = [];
+let editingId = null;
+
+async function loadEmployees() {
+  let r;
+  try { r = await api('/ui/api/employees'); } catch { return; }
+  if (!r.ok) return;
+  employees = r.body;
+  renderEmployees();
+  renderBulkRows();
+}
+
+function renderEmployees() {
+  $('emp-count').textContent = employees.length ? `${employees.length} saved` : '';
+  $('emp-rows').innerHTML = employees.length ? employees.map((e) => `
+    <tr>
+      <td><b>${esc(e.name)}</b></td>
+      <td>${chan(e.channel)}</td>
+      <td class="mono">${e.channel === 'BANK'
+        ? `${esc(e.bank_account)} <span class="muted">· ${esc(e.bank_name)} · routing ${esc(e.routing_number)}</span>`
+        : esc(e.msisdn)}</td>
+      <td class="num">${e.salary ? esc(taka(e.salary)) : '<span class="muted">—</span>'}</td>
+      <td class="num">
+        <button class="btn sm" data-edit="${esc(e.id)}">Edit</button>
+        <button class="btn sm danger" data-remove="${esc(e.id)}">Remove</button>
+      </td>
+    </tr>`).join('')
+    : '<tr><td colspan="5" class="empty">No employees yet. Add them with the form, or paste a list.</td></tr>';
+}
+
+function syncChannelFields() {
+  const bank = $('e-channel').value === 'BANK';
+  $('e-wallet').hidden = bank;
+  $('e-bank').hidden = !bank;
+}
+$('e-channel').onchange = syncChannelFields;
+
+function resetEmployeeForm() {
+  editingId = null;
+  $('emp-form').reset();
+  syncChannelFields();
+  $('emp-form-title').textContent = 'Add employee';
+  $('e-save').textContent = 'Add employee';
+  $('e-cancel').hidden = true;
+}
+$('e-cancel').onclick = () => { resetEmployeeForm(); $('emp-result').hidden = true; };
+
+$('emp-rows').addEventListener('click', async (ev) => {
+  const edit = ev.target.closest('[data-edit]');
+  const remove = ev.target.closest('[data-remove]');
+  if (edit) {
+    const e = employees.find((x) => x.id === edit.dataset.edit);
+    if (!e) return;
+    editingId = e.id;
+    $('e-name').value = e.name;
+    $('e-channel').value = e.channel;
+    $('e-msisdn').value = e.msisdn || '';
+    $('e-bank-name').value = e.bank_name || '';
+    $('e-account').value = e.bank_account || '';
+    $('e-routing').value = e.routing_number || '';
+    $('e-salary').value = e.salary || '';
+    syncChannelFields();
+    $('emp-form-title').textContent = 'Edit ' + e.name;
+    $('e-save').textContent = 'Save changes';
+    $('e-cancel').hidden = false;
+    $('emp-result').hidden = true;
+    $('e-name').focus();
+  }
+  if (remove) {
+    const e = employees.find((x) => x.id === remove.dataset.remove);
+    if (!e || !confirm(`Remove ${e.name}? Past payments to them are kept.`)) return;
+    const r = await api('/ui/api/employees/' + encodeURIComponent(e.id), { method: 'DELETE' });
+    if (r.ok) { if (editingId === e.id) resetEmployeeForm(); show($('emp-result'), 'info', `<b>${esc(e.name)} removed</b>`); }
+    else show($('emp-result'), 'bad', errorHtml(r.body, 'Could not remove'));
+    loadEmployees();
+  }
+});
+
+$('emp-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const channel = $('e-channel').value;
+  const salary = $('e-salary').value.trim().replace(/,/g, '');
+  const body = { name: $('e-name').value.trim(), channel, salary: salary || null };
+  if (channel === 'BANK') {
+    Object.assign(body, {
+      bank_name: $('e-bank-name').value.trim(),
+      bank_account: $('e-account').value.trim(),
+      routing_number: $('e-routing').value.trim(),
+    });
+  } else {
+    body.msisdn = $('e-msisdn').value.trim();
+  }
+  const wasEditing = editingId;
+  $('e-save').disabled = true;
+  try {
+    const r = wasEditing
+      ? await api('/ui/api/employees/' + encodeURIComponent(wasEditing), { method: 'PUT', json: body })
+      : await api('/ui/api/employees', { method: 'POST', json: body });
+    if (r.ok) {
+      show($('emp-result'), 'ok', `<b>${esc(r.body.name)} ${wasEditing ? 'updated' : 'added'}</b>`);
+      resetEmployeeForm();
+      loadEmployees();
+    } else {
+      show($('emp-result'), 'bad', errorHtml(r.body, 'Please check the details'));
+    }
+  } finally { $('e-save').disabled = false; }
+});
+
+$('import-btn').onclick = async () => {
+  const text = $('import-text').value;
+  if (!text.trim()) return;
+  $('import-btn').disabled = true;
+  try {
+    const r = await api('/ui/api/employees/import', { method: 'POST', json: { text } });
+    if (r.ok) {
+      show($('import-result'), 'ok', `<b>${r.body.imported} employees added</b>`);
+      $('import-text').value = '';
+      loadEmployees();
+    } else {
+      show($('import-result'), 'bad', errorHtml(r.body, 'Import failed'));
+    }
+  } finally { $('import-btn').disabled = false; }
+};
+
+// ============================================================================ bulk payment
+const bulk = {};  // employee_id -> { checked, amount }
+const mode = () => document.querySelector('input[name="mode"]:checked').value;
+
+function defaultTitle() {
+  return new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' }) + ' salary';
+}
+
+function renderBulkRows() {
+  employees.forEach((e) => {
+    if (!bulk[e.id]) bulk[e.id] = { checked: true, amount: e.salary || '' };
+  });
+  const same = mode() === 'same';
+  $('b-rows').innerHTML = employees.length ? employees.map((e) => {
+    const s = bulk[e.id];
+    const value = same ? $('b-same').value : s.amount;
+    const bad = s.checked && toPaisa(value) === null;
+    return `<tr class="${s.checked ? '' : 'off'}">
+      <td><input type="checkbox" data-pick="${esc(e.id)}" ${s.checked ? 'checked' : ''} aria-label="Pay ${esc(e.name)}"></td>
+      <td><b>${esc(e.name)}</b></td>
+      <td>${chan(e.channel)}</td>
+      <td class="mono">${esc(e.destination)}</td>
+      <td class="num"><input class="amount ${bad && !same ? 'invalid' : ''}" data-amount="${esc(e.id)}"
+        value="${esc(value)}" inputmode="decimal" placeholder="0.00" ${same ? 'disabled' : ''}></td>
+    </tr>`;
+  }).join('')
+    : `<tr><td colspan="5" class="empty">No employees yet. <a class="link" href="#employees" data-goto-link>Add employees first →</a></td></tr>`;
+  updateBulkSummary();
+}
+
+function bulkSelection() {
+  const same = mode() === 'same';
+  const items = [];
+  let problem = '';
+  employees.forEach((e) => {
+    const s = bulk[e.id];
+    if (!s?.checked) return;
+    const paisa = toPaisa(same ? $('b-same').value : s.amount);
+    if (paisa === null) { problem ||= same ? 'Enter the amount for everyone.' : `Enter a valid amount for ${e.name}.`; return; }
+    items.push({ employee: e, paisa });
+  });
+  return { items, problem };
+}
+
+function updateBulkSummary() {
+  const { items, problem } = bulkSelection();
+  const total = items.reduce((t, i) => t + i.paisa, 0);
+  const picked = employees.filter((e) => bulk[e.id]?.checked).length;
+  $('b-total').textContent = taka(total / 100);
+  $('b-count').textContent = picked ? `${picked} ${picked === 1 ? 'person' : 'people'} selected` : 'Nobody selected';
+  $('b-problem').textContent = picked ? problem : '';
+  $('b-review').disabled = !picked || !!problem || !$('b-title').value.trim();
+  $('b-all').checked = employees.length > 0 && picked === employees.length;
+  $('b-all').indeterminate = picked > 0 && picked < employees.length;
+}
+
+$('b-rows').addEventListener('change', (ev) => {
+  const pick = ev.target.dataset.pick;
+  if (pick) { bulk[pick].checked = ev.target.checked; renderBulkRows(); }
+});
+$('b-rows').addEventListener('input', (ev) => {
+  const id = ev.target.dataset.amount;
+  if (!id) return;
+  bulk[id].amount = ev.target.value;
+  ev.target.classList.toggle('invalid', toPaisa(ev.target.value) === null);
+  updateBulkSummary();
+});
+$('b-rows').addEventListener('click', (ev) => {
+  if (ev.target.closest('[data-goto-link]')) { ev.preventDefault(); setTab('employees'); }
+});
+$('b-all').onchange = () => { employees.forEach((e) => { bulk[e.id].checked = $('b-all').checked; }); renderBulkRows(); };
+document.querySelectorAll('input[name="mode"]').forEach((r) => {
+  r.onchange = () => { $('b-same').disabled = mode() !== 'same'; if (mode() === 'same') $('b-same').focus(); renderBulkRows(); };
+});
+$('b-same').oninput = renderBulkRows;
+$('b-title').oninput = updateBulkSummary;
+$('b-title').value = defaultTitle();
+
+// ---- confirm + send
+let pendingBatch = null;  // { key, title, items } — the key is fixed when the dialog opens
+
+$('b-review').onclick = () => {
+  const { items, problem } = bulkSelection();
+  if (problem || !items.length) return;
+  const title = $('b-title').value.trim();
+  const total = items.reduce((t, i) => t + i.paisa, 0);
+  pendingBatch = { key: newKey('batch'), title, items };
+  $('confirm-title').textContent = `Send ${taka(total / 100)} to ${items.length} ${items.length === 1 ? 'person' : 'people'}?`;
+  $('confirm-body').innerHTML = `
+    <p class="muted" style="margin-top:0"><b style="color:var(--text)">${esc(title)}</b></p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Name</th><th>Method</th><th>Number / account</th><th class="num">Amount</th></tr></thead>
+      <tbody>${items.map((i) => `<tr><td>${esc(i.employee.name)}</td><td>${chan(i.employee.channel)}</td>
+        <td class="mono">${esc(i.employee.destination)}</td><td class="num">${esc(taka(i.paisa / 100))}</td></tr>`).join('')}
+        <tr><td colspan="3"><b>Total</b></td><td class="num"><b>${esc(taka(total / 100))}</b></td></tr></tbody>
+    </table></div>
+    <div class="warnbox">Each person gets one payment. Clicking confirm twice is safe: it will not pay anyone twice.</div>`;
+  $('confirm-send').textContent = `Confirm & send ${taka(total / 100)}`;
+  $('confirm-send').disabled = false;
+  $('confirm').hidden = false;
+  $('scrim').hidden = false;
+};
+
+function closeConfirm() { $('confirm').hidden = true; if ($('drawer').hidden) $('scrim').hidden = true; pendingBatch = null; }
+$('confirm-cancel').onclick = closeConfirm;
+
+$('confirm-send').onclick = async () => {
+  if (!pendingBatch) return;
+  $('confirm-send').disabled = true;
+  $('confirm-send').textContent = 'Sending…';
+  const r = await api('/ui/api/batches', {
+    method: 'POST',
+    json: {
+      title: pendingBatch.title,
+      idempotency_key: pendingBatch.key,
+      items: pendingBatch.items.map((i) => ({ employee_id: i.employee.id, amount: fromPaisa(i.paisa) })),
+    },
+  });
+  if (r.ok) {
+    closeConfirm();
+    $('b-title').value = defaultTitle();
+    refreshBatches();
+    openDrawer('batch', r.body.id);
+  } else {
+    $('confirm-body').insertAdjacentHTML('beforeend', `<div class="result bad">${errorHtml(r.body, 'Could not send')}</div>`);
+    $('confirm-send').textContent = 'Try again';
+    $('confirm-send').disabled = false;  // same key: a retry can never double-pay
+  }
+};
+
+// ---- history
+function progressBar(b) {
+  const n = b.payment_count || 1;
+  return `<div class="progress" title="${b.counts.SUCCEEDED} paid, ${b.counts.FAILED} failed, ${b.counts.PENDING + b.counts.SUBMITTED} in progress">
+    <div class="s" style="width:${(b.counts.SUCCEEDED / n) * 100}%"></div>
+    <div class="f" style="width:${(b.counts.FAILED / n) * 100}%"></div></div>`;
+}
+function batchState(b) {
+  if (!b.done) return `<span class="badge SUBMITTED">${b.counts.PENDING + b.counts.SUBMITTED} in progress</span>`;
+  if (b.counts.FAILED) return `<span class="badge FAILED">${b.counts.FAILED} failed</span>`;
+  return '<span class="badge SUCCEEDED">All paid</span>';
+}
+async function refreshBatches() {
+  let r;
+  try { r = await api('/ui/api/batches'); } catch { return; }
+  if (!r.ok) return;
+  $('batch-rows').innerHTML = r.body.length ? r.body.map((b) => `
+    <tr class="click ${selected?.id === b.id ? 'sel' : ''}" data-batch="${esc(b.id)}">
+      <td><b>${esc(b.title)}</b></td>
+      <td>${esc(dateTime(b.created_at))}</td>
+      <td class="num">${b.payment_count}</td>
+      <td class="num">${esc(taka(b.total))}</td>
+      <td class="num">${esc(taka(b.paid_total))}</td>
+      <td>${progressBar(b)}</td>
+      <td>${batchState(b)}</td>
+    </tr>`).join('')
+    : '<tr><td colspan="7" class="empty">No bulk payments yet.</td></tr>';
+}
+
+// ============================================================================ drawer
+const NOTES = {
+  PENDING: 'Saved safely. A worker will send it to the provider. If the provider is down, the worker retries with growing delays, and a sweeper re-queues anything stuck.',
+  SUBMITTED: 'The provider accepted it. Waiting for the provider\'s signed callback with the final result (usually 1–3 s).',
+  SUCCEEDED: 'Money delivered. This is final: the status can never change again, even if the provider re-sends its callback.',
+  FAILED: 'The payment did not go through. This is final; pay again with a new payment if needed.',
+};
+
+function steps(p) {
+  const s = p.status;
+  const sent = s !== 'PENDING' && !(s === 'FAILED' && !p.provider_ref);
+  const items = [
+    { t: 'Accepted · PENDING', d: 'Saved in the database and queued for a worker', state: 'done' },
+    {
+      t: 'Sent to provider · SUBMITTED',
+      d: sent ? `Provider reference ${p.provider_ref}` : (s === 'FAILED' ? 'The provider never accepted it' : 'Worker is calling the provider…'),
+      state: sent ? 'done' : (s === 'FAILED' ? 'fail' : 'active'),
+    },
+    {
+      t: s === 'FAILED' ? 'Settled · FAILED' : 'Settled · SUCCEEDED',
+      d: s === 'SUCCEEDED' ? 'Money delivered' : (s === 'FAILED' ? (p.failure_reason || 'Failed') : 'Waiting for the provider\'s callback…'),
+      state: s === 'SUCCEEDED' ? 'done' : (s === 'FAILED' ? 'fail' : (s === 'SUBMITTED' ? 'active' : '')),
+    },
+  ];
+  const icon = { done: '✓', fail: '✕', active: '…' };
+  return '<ol class="steps">' + items.map((it, i) => `
+    <li class="${it.state}"><span class="ic">${icon[it.state] || i + 1}</span>
+      <b>${esc(it.t)}</b><span>${esc(it.d)}</span></li>`).join('') + '</ol>';
+}
+
+async function renderPayment(id) {
+  const r = await api('/ui/api/payments/' + encodeURIComponent(id));
+  if (!r.ok) return `<p class="muted">${esc(r.body?.error?.message || 'Not found')}</p>`;
+  const p = r.body.payment;
+  const cbs = r.body.callbacks;
+  return `
+    ${steps(p)}
+    <div class="note">${esc(NOTES[p.status])}</div>
+    <dl>
+      <dt>Status</dt><dd><span class="badge ${esc(p.status)}">${esc(p.status)}</span></dd>
+      ${p.payee_name ? `<dt>Paid to</dt><dd><b>${esc(p.payee_name)}</b></dd>` : ''}
+      <dt>Method</dt><dd>${chan(p.channel)} ${p.bank_name ? esc(p.bank_name) : ''}</dd>
+      <dt>${p.channel === 'BANK' ? 'Account' : 'Wallet'}</dt><dd class="mono">${esc(p.destination)} <span class="muted">(masked)</span></dd>
+      <dt>Amount</dt><dd>${esc(taka(p.amount))}</dd>
+      <dt>Payment ID</dt><dd class="mono">${esc(p.id)}</dd>
+      <dt>Provider ref</dt><dd class="mono">${esc(p.provider_ref || '—')}</dd>
+      ${p.failure_reason ? `<dt>Reason</dt><dd>${esc(p.failure_reason)}</dd>` : ''}
+      <dt>Created</dt><dd>${esc(dateTime(p.created_at))}</dd>
+      <dt>Last change</dt><dd>${esc(dateTime(p.updated_at))}</dd>
+    </dl>
+    ${p.batch_id ? `<p><a class="link" href="#" data-open-batch="${esc(p.batch_id)}">← Back to its bulk payment</a></p>` : ''}
+    <h3>Provider callbacks</h3>
+    ${cbs.length ? `<div class="table-wrap"><table><thead><tr><th>Received</th><th>Result</th><th>Event</th></tr></thead><tbody>${
+      cbs.map((c) => `<tr><td>${esc(time(c.received_at))}</td><td><span class="badge ${esc(c.status)}">${esc(c.status)}</span></td>
+        <td class="mono">${esc(c.event_id.slice(0, 12))}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted small">If the provider sends the same callback twice, the duplicate is ignored.</p>`
+      : '<p class="muted">None yet.</p>'}`;
+}
+
+let lastBatch = null;
+async function renderBatch(id) {
+  const r = await api('/ui/api/batches/' + encodeURIComponent(id));
+  if (!r.ok) return `<p class="muted">${esc(r.body?.error?.message || 'Not found')}</p>`;
+  const b = r.body;
+  lastBatch = b;
+  const failed = b.payments.filter((p) => p.status === 'FAILED');
+  return `
+    <p style="margin-top:0"><b style="font-size:16px">${esc(b.title)}</b><br>
+      <span class="muted small">Sent ${esc(dateTime(b.created_at))} by ${esc(b.created_by)}</span></p>
+    <div class="tiles" style="grid-template-columns:repeat(4,1fr);margin-bottom:12px">
+      <div class="tile"><div class="v">${b.payment_count}</div><div class="l">People</div></div>
+      <div class="tile"><div class="v" style="color:var(--ok)">${b.counts.SUCCEEDED}</div><div class="l">Paid</div></div>
+      <div class="tile"><div class="v">${b.counts.PENDING + b.counts.SUBMITTED}</div><div class="l">In progress</div></div>
+      <div class="tile"><div class="v" style="color:var(--bad)">${b.counts.FAILED}</div><div class="l">Failed</div></div>
+    </div>
+    ${progressBar(b)}
+    <p class="small"><b>${esc(taka(b.paid_total))}</b> <span class="muted">of ${esc(taka(b.total))} delivered</span>
+      ${b.done ? '' : '<span class="muted"> · updating live</span>'}</p>
+    ${b.done && failed.length ? `<div class="actions" style="margin-bottom:14px">
+      <button class="btn primary" id="retry-failed">Pay the ${failed.length} failed again</button>
+      <span class="muted small">Opens a new bulk payment for just these people.</span></div>` : ''}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Name</th><th>Method</th><th class="num">Amount</th><th>Status</th></tr></thead>
+      <tbody>${b.payments.map((p) => `
+        <tr class="click" data-payment="${esc(p.id)}">
+          <td><b>${esc(p.payee_name)}</b><br><span class="mono muted">${esc(p.destination)}</span></td>
+          <td>${chan(p.channel)}</td>
+          <td class="num">${esc(taka(p.amount))}</td>
+          <td class="wrap"><span class="badge ${esc(p.status)}">${esc(p.status)}</span>
+            ${p.failure_reason ? `<div class="small" style="color:var(--bad)">${esc(p.failure_reason)}</div>` : ''}</td>
+        </tr>`).join('')}</tbody>
+    </table></div>`;
+}
+
+async function renderDrawer() {
+  if (!selected) return;
+  const want = selected;
+  let html;
+  try {
+    html = want.kind === 'batch' ? await renderBatch(want.id) : await renderPayment(want.id);
+  } catch { return; }
+  if (selected !== want) return;  // user moved on while we were loading
+  $('detail').innerHTML = html;
+}
+
+function openDrawer(kind, id) {
+  selected = { kind, id };
+  $('drawer-title').textContent = kind === 'batch' ? 'Bulk payment' : 'Payment journey';
+  $('drawer').hidden = false;
+  $('scrim').hidden = false;
+  $('detail').innerHTML = '<p class="muted">Loading…</p>';
+  renderDrawer();
+}
+function closeDrawer() {
+  selected = null;
+  $('drawer').hidden = true;
+  if ($('confirm').hidden) $('scrim').hidden = true;
+}
+$('close').onclick = closeDrawer;
+$('scrim').onclick = () => { if (!$('confirm').hidden) closeConfirm(); else closeDrawer(); };
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (!$('confirm').hidden) closeConfirm(); else if (selected) closeDrawer();
+});
+
+document.addEventListener('click', (ev) => {
+  const pay = ev.target.closest('[data-payment]');
+  const batch = ev.target.closest('[data-batch]');
+  const back = ev.target.closest('[data-open-batch]');
+  if (back) { ev.preventDefault(); openDrawer('batch', back.dataset.openBatch); return; }
+  if (ev.target.closest('#retry-failed') && lastBatch) { retryFailed(lastBatch); return; }
+  if (pay) openDrawer('payment', pay.dataset.payment);
+  else if (batch) openDrawer('batch', batch.dataset.batch);
+});
+
+function retryFailed(b) {
+  const failed = b.payments.filter((p) => p.status === 'FAILED');
+  const known = new Set(employees.map((e) => e.id));
+  Object.values(bulk).forEach((s) => { s.checked = false; });
+  let missing = 0;
+  failed.forEach((p) => {
+    if (!known.has(p.employee_id)) { missing++; return; }
+    bulk[p.employee_id] = { checked: true, amount: p.amount };
+  });
+  document.querySelector('input[name="mode"][value="own"]').checked = true;
+  $('b-same').disabled = true;
+  $('b-title').value = (b.title + ' (retry)').slice(0, 100);
+  closeDrawer();
+  setTab('bulk');
+  renderBulkRows();
+  if (missing) alert(`${missing} of these employees were removed, so they were left out.`);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ============================================================================ start
+$('key').value = newKey();
+syncChannelFields();
+setTab(location.hash.slice(1));
+window.addEventListener('hashchange', () => setTab(location.hash.slice(1)));
+setInterval(() => { if (tab === 'overview') refreshPayments(); }, 2000);
+setInterval(() => { if (tab === 'overview') refreshOverview(); }, 4000);
+setInterval(() => { if (tab === 'bulk') refreshBatches(); }, 3000);
+setInterval(renderDrawer, 2000);
+</script>
+</body>
+</html>
